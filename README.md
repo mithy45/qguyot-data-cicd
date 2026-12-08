@@ -40,15 +40,16 @@ and it calls into its type's folder.
 └── ingestion.yml                       # reusable pipeline for the "ingestion" type
 types/
 └── ingestion/
-    ├── ci/
-    │   └── validate_flow.py            # validate via the library's IngestionConfig
     └── cd/
         ├── dag_template.py             # the generic DAG, provided by the platform
         └── deploy_to_composer.sh       # generate the DAG file, then sync to Composer
 ```
 
-Adding a type = a new `types/<type>/` folder (its own `ci/` + `cd/`) and a matching
+Adding a type = a new `types/<type>/` folder (its `cd/` scripts) and a matching
 `.github/workflows/<type>.yml`.
+
+Note there is **no local validation code** here — validation is a **request to the
+dag-builders repo** (see below), so the config rules live in exactly one place.
 
 ## How the DAG .py is generated
 
@@ -61,9 +62,13 @@ template is identical for every ingestion flow: at parse time it reads *its own 
 into a date-sharded raw table, then run the flow's `INSERT INTO` the target). One template,
 every flow — and the developer never writes or sees it.
 
-- **CI** — validate the flow by **building its config through the shared library**
-  (`IngestionConfig.validate` — the single source of truth, no rules duplicated here), and
-  run unit tests if the repo ships any.
+- **Validation — a request to the dag-builders repo.** The pipeline reads the flow
+  (`flow.json` + its SQL) and **sends it to the dag-builders repo's validation workflow**
+  (`uses: mithy45/qguyot-airflow-dag-builders/.github/workflows/validate.yml`). That repo
+  runs its own `IngestionConfig.validate` and returns the errors (the job fails on any).
+  The config rules live in exactly one place — the repo that owns the builder — and this
+  repo never re-implements or even imports them.
+- **CI** — repo-level unit tests, once the config is known good.
 - **CD** — on `main`, deploy the flow folder to `gs://composer-<env>-bucket/dags/<flow>/`,
   promoting `dev → staging → prod`. (The shared builder library that turns the config into
   a DAG lives in `plugins/`, synced separately — see

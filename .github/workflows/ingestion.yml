@@ -6,34 +6,45 @@ on:
   workflow_call: {}
 
 jobs:
+  # 1) Read the flow (config + its SQL) so we can send it off for validation.
+  prepare:
+    name: Read the flow
+    runs-on: ubuntu-latest
+    outputs:
+      config: ${{ steps.read.outputs.config }}
+      transform_sql: ${{ steps.read.outputs.transform_sql }}
+      check_sql: ${{ steps.read.outputs.check_sql }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: read
+        run: |
+          {
+            echo "config<<__EOF__";        cat flow.json;                               echo "__EOF__"
+            echo "transform_sql<<__EOF__"; if [ -f transform.sql ]; then cat transform.sql; fi; echo "__EOF__"
+            echo "check_sql<<__EOF__";     if [ -f check.sql ];     then cat check.sql;     fi; echo "__EOF__"
+          } >> "$GITHUB_OUTPUT"
+
+  # 2) Ask the dag-builders repo to validate it — the config is its source of truth.
+  #    We send the config; it runs its own IngestionConfig and the job fails on errors.
+  validate:
+    name: Validate (via the dag-builders repo)
+    needs: prepare
+    uses: mithy45/qguyot-airflow-dag-builders/.github/workflows/validate.yml@main
+    with:
+      config_json: ${{ needs.prepare.outputs.config }}
+      transform_sql: ${{ needs.prepare.outputs.transform_sql }}
+      check_sql: ${{ needs.prepare.outputs.check_sql }}
+
+  # 3) Repo-level tests, once the config is known good.
   ci:
-    name: CI — test & validate
+    name: CI — tests
+    needs: validate
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout the flow repo (the caller)
-        uses: actions/checkout@v4
-
-      - name: Checkout the central CI/CD (for its scripts)
-        uses: actions/checkout@v4
-        with:
-          repository: mithy45/qguyot-data-cicd
-          path: .cicd
-
-      - name: Checkout the shared builder library (the config is the source of truth)
-        uses: actions/checkout@v4
-        with:
-          repository: mithy45/qguyot-airflow-dag-builders
-          path: .lib
-
+      - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-
-      - name: Validate the flow (via the library's IngestionConfig — no duplicated rules)
-        env:
-          PYTHONPATH: .lib/src
-        run: python .cicd/types/ingestion/ci/validate_flow.py .
-
       - name: Unit tests (if the repo ships any)
         run: |
           if [ -d tests ]; then
@@ -42,6 +53,7 @@ jobs:
             echo "no tests/ directory — nothing to run"
           fi
 
+  # 4) Generate the DAG from the platform template and deploy to Composer.
   cd:
     name: CD — deploy to Cloud Composer
     needs: ci
