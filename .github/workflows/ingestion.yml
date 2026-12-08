@@ -30,7 +30,7 @@ jobs:
   validate:
     name: Validate (via the dag-builders repo)
     needs: prepare
-    uses: mithy45/qguyot-airflow-dag-builders/.github/workflows/validate.yml@main
+    uses: mithy45/qguyot-airflow-dag-builders/.github/workflows/validate-ingestion.yml@main
     with:
       config_json: ${{ needs.prepare.outputs.config }}
       transform_sql: ${{ needs.prepare.outputs.transform_sql }}

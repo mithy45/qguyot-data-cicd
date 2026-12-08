@@ -68,7 +68,7 @@ every flow — and the developer never writes or sees it.
 
 - **Validation — a request to the dag-builders repo.** The pipeline reads the flow
   (`flow.json` + its SQL) and **sends it to the dag-builders repo's validation workflow**
-  (`uses: mithy45/qguyot-airflow-dag-builders/.github/workflows/validate.yml`). That repo
+  (`uses: mithy45/qguyot-airflow-dag-builders/.github/workflows/validate-ingestion.yml`). That repo
   runs its own `IngestionConfig.validate` and returns the errors (the job fails on any).
   The config rules live in exactly one place — the repo that owns the builder — and this
   repo never re-implements or even imports them.
