@@ -40,16 +40,20 @@ and it calls into its type's folder.
 └── ingestion.yml                       # reusable pipeline for the "ingestion" type
 types/
 └── ingestion/
+    ├── ci/
+    │   ├── read_flow.sh            # read the flow (config + SQL) for the validation request
+    │   └── run_tests.sh            # run the flow repo's unit tests
     └── cd/
-        ├── dag_template.py             # the generic DAG, provided by the platform
-        └── deploy_to_composer.sh       # generate the DAG file, then sync to Composer
+        ├── dag_template.py         # the generic DAG, provided by the platform
+        └── deploy_to_composer.sh   # generate the DAG file, then sync to Composer
 ```
 
-Adding a type = a new `types/<type>/` folder (its `cd/` scripts) and a matching
+Adding a type = a new `types/<type>/` folder (its own `ci/` + `cd/` scripts) and a matching
 `.github/workflows/<type>.yml`.
 
-Note there is **no local validation code** here — validation is a **request to the
-dag-builders repo** (see below), so the config rules live in exactly one place.
+Note there is **no validation code** here — validation is a **request to the dag-builders
+repo** (see below), so the config rules live in exactly one place. The `ci/` scripts only
+read the flow and run tests.
 
 ## How the DAG .py is generated
 
