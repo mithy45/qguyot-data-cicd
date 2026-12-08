@@ -30,11 +30,24 @@ writes CI/CD — the type decides it.
 
 ## What's here
 
+One **folder per type** under `types/`, each owning its own `ci/` and `cd/` scripts (as
+many `.sh`/`.py` as that type needs — nothing shared, nothing mixed). The reusable
+workflow YAML has to live in `.github/workflows/` (GitHub only discovers workflows there),
+and it calls into its type's folder.
+
 ```
-.github/workflows/ingestion.yml   # the reusable pipeline for the "ingestion" type
-ci/validate_flow.py               # validate flow.json + required files (pure stdlib)
-cd/deploy_to_composer.sh          # sync the flow folder to the env's Composer bucket
+.github/workflows/
+└── ingestion.yml                       # reusable pipeline for the "ingestion" type
+types/
+└── ingestion/
+    ├── ci/
+    │   └── validate_flow.py            # validate flow.json + required files (pure stdlib)
+    └── cd/
+        └── deploy_to_composer.sh       # sync the flow folder to the env's Composer bucket
 ```
+
+Adding a type = a new `types/<type>/` folder (its own `ci/` + `cd/`) and a matching
+`.github/workflows/<type>.yml`.
 
 - **CI** — install, validate the flow (config well-formed, `transform.sql` present, the
   file format is supported), and run unit tests if the repo ships any.

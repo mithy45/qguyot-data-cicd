@@ -24,7 +24,7 @@ jobs:
           python-version: "3.12"
 
       - name: Validate the flow (config well-formed + required files present)
-        run: python .cicd/ci/validate_flow.py .
+        run: python .cicd/types/ingestion/ci/validate_flow.py .
 
       - name: Unit tests (if the repo ships any)
         run: |
@@ -57,4 +57,4 @@ jobs:
       - name: Deploy the flow to Composer (${{ matrix.environment }})
         env:
           COMPOSER_DEPLOY: "1"   # a real deploy needs this + authenticated gcloud (a service account)
-        run: bash .cicd/cd/deploy_to_composer.sh "${{ matrix.environment }}" .
+        run: bash .cicd/types/ingestion/cd/deploy_to_composer.sh "${{ matrix.environment }}" .
