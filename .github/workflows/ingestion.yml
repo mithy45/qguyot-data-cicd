@@ -1,0 +1,60 @@
+name: ingestion-pipeline
+
+# The real CI/CD for every "ingestion" repo, owned here and called by each leaf repo
+# via `uses: mithy45/qguyot-data-cicd/.github/workflows/ingestion.yml@<ref>`.
+on:
+  workflow_call: {}
+
+jobs:
+  ci:
+    name: CI — test & validate
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout the flow repo (the caller)
+        uses: actions/checkout@v4
+
+      - name: Checkout the central CI/CD (for its scripts)
+        uses: actions/checkout@v4
+        with:
+          repository: mithy45/qguyot-data-cicd
+          path: .cicd
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Validate the flow (config well-formed + required files present)
+        run: python .cicd/ci/validate_flow.py .
+
+      - name: Unit tests (if the repo ships any)
+        run: |
+          if [ -d tests ]; then
+            python -m unittest discover -s tests
+          else
+            echo "no tests/ directory — nothing to run"
+          fi
+
+  cd:
+    name: CD — deploy to Cloud Composer
+    needs: ci
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    strategy:
+      # In a real setup these promote sequentially with approvals (dev -> staging -> prod);
+      # kept as a matrix here to keep the example self-contained.
+      matrix:
+        environment: [dev, staging, prod]
+    steps:
+      - name: Checkout the flow repo
+        uses: actions/checkout@v4
+
+      - name: Checkout the central CI/CD
+        uses: actions/checkout@v4
+        with:
+          repository: mithy45/qguyot-data-cicd
+          path: .cicd
+
+      - name: Deploy the flow to Composer (${{ matrix.environment }})
+        env:
+          COMPOSER_DEPLOY: "1"   # a real deploy needs this + authenticated gcloud (a service account)
+        run: bash .cicd/cd/deploy_to_composer.sh "${{ matrix.environment }}" .

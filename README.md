@@ -1,0 +1,51 @@
+# data-cicd
+
+A **central CI/CD** for a fleet of data repos. This repo owns the *real* pipeline code;
+every other repo inherits the right pipeline automatically from its **type**, encoded in
+its name. Nobody copy-pastes CI/CD, and a fix here rolls out to the whole fleet at once.
+
+Companion to the write-up:
+**[One central CI/CD for a fleet of repos](https://mithy45.github.io/qguyot-personal-site/blog/central-cicd-multi-repo/)**.
+
+## The idea
+
+- A repo's **type is its name suffix**: every ingestion repo is `*-ingestion`.
+- Each type maps to one **reusable workflow** here (`.github/workflows/<type>.yml`).
+- A leaf repo carries no pipeline logic — just a one-liner that calls the central one.
+  See the example consumer: **[qguyot-customers-ingestion](https://github.com/mithy45/qguyot-customers-ingestion)**.
+
+```yaml
+# <something>-ingestion/.github/workflows/pipeline.yml — the whole CI/CD of a leaf repo
+name: pipeline
+on: [push]
+jobs:
+  run:
+    uses: mithy45/qguyot-data-cicd/.github/workflows/ingestion.yml@main
+    secrets: inherit
+```
+
+A new leaf repo gets that file from a **repo template** per type, or a small **bootstrap**
+that reads the name suffix on creation and writes the matching `uses:`. The developer never
+writes CI/CD — the type decides it.
+
+## What's here
+
+```
+.github/workflows/ingestion.yml   # the reusable pipeline for the "ingestion" type
+ci/validate_flow.py               # validate flow.json + required files (pure stdlib)
+cd/deploy_to_composer.sh          # sync the flow folder to the env's Composer bucket
+```
+
+- **CI** — install, validate the flow (config well-formed, `transform.sql` present, the
+  file format is supported), and run unit tests if the repo ships any.
+- **CD** — on `main`, deploy the flow folder to `gs://composer-<env>-bucket/dags/<flow>/`,
+  promoting `dev → staging → prod`. (The shared builder library that turns the config into
+  a DAG lives in `plugins/`, synced separately — see
+  [qguyot-airflow-dag-builders](https://github.com/mithy45/qguyot-airflow-dag-builders).)
+
+## Versioning
+
+Leaf repos pin the pipeline with a ref: `@main` here for simplicity, `@v1` (a tag) in
+production, so a central change is rolled out deliberately.
+
+> Example code, written from scratch to illustrate the approach — not production code.
