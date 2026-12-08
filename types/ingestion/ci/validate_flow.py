@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 ALLOWED_FORMATS = {"CSV", "NEWLINE_DELIMITED_JSON", "AVRO", "PARQUET", "ORC"}
-REQUIRED_INGESTION_KEYS = ["source_bucket", "source_glob", "file_format", "raw_table", "target_table"]
+REQUIRED_INGESTION_KEYS = ["project", "source_bucket", "source_glob", "file_format", "raw_table", "target_table"]
 
 
 def validate(flow_dir: Path) -> list[str]:
