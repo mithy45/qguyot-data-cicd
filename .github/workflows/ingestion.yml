@@ -19,11 +19,19 @@ jobs:
           repository: mithy45/qguyot-data-cicd
           path: .cicd
 
+      - name: Checkout the shared builder library (the config is the source of truth)
+        uses: actions/checkout@v4
+        with:
+          repository: mithy45/qguyot-airflow-dag-builders
+          path: .lib
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
 
-      - name: Validate the flow (config well-formed + required files present)
+      - name: Validate the flow (via the library's IngestionConfig — no duplicated rules)
+        env:
+          PYTHONPATH: .lib/src
         run: python .cicd/types/ingestion/ci/validate_flow.py .
 
       - name: Unit tests (if the repo ships any)

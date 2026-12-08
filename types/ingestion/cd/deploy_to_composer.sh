@@ -2,27 +2,28 @@
 # Deploy an ingestion flow to a Cloud Composer environment.
 #
 # Owned centrally and identical for every *-ingestion repo: the leaf repo contributes
-# only its flow folder; where it lands and how it's promoted is the platform's concern.
-# The flow folder is synced to the environment's Composer bucket under dags/<flow>/.
-# (The shared builder library is synced to plugins/ separately — see qguyot-airflow-dag-builders.)
+# only its flow (flow.json + transform.sql [+ check.sql]); where it lands and how it's
+# promoted is the platform's concern. The developer writes no Python — this step
+# **generates** the DAG file from the platform's generic ingestion template.
 #
 # Safe by default: it only performs a real deploy when COMPOSER_DEPLOY=1 is explicitly
-# set (the CI sets it). Otherwise — and on any local run — it's a dry-run, so it never
-# touches a bucket by accident just because some gcloud account happens to be active.
+# set (the CI sets it). Otherwise — and on any local run — it's a dry-run.
 set -euo pipefail
 
+PATTERN="ingestion"
 ENVIRONMENT="${1:?usage: deploy_to_composer.sh <env> [flow_dir]}"
 FLOW_DIR="${2:-.}"
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
-FLOW_NAME="$(python3 -c "import json;print(json.load(open('${FLOW_DIR}/flow.json'))['name'])")"
+# Flow name straight from flow.json with jq (available on CI runners) — no Python needed.
+FLOW_NAME="$(jq -r '.name' "${FLOW_DIR}/flow.json")"
 BUCKET="gs://composer-${ENVIRONMENT}-bucket/dags/${FLOW_NAME}/"
 
-# Provide the DAG: the developer writes no Python — we drop the platform's generic
-# ingestion DAG template into the flow folder as dag.py. It reads flow.json + transform.sql
-# at parse time, so the same template serves every ingestion flow.
-cp "${SCRIPT_DIR}/../dag_template.py" "${FLOW_DIR}/dag.py"
-echo "Rendered ${FLOW_DIR}/dag.py from the platform ingestion template"
+# Generate the DAG: copy the platform's generic ingestion template into the flow folder,
+# named <dag name>_<pattern>.py (it reads flow.json + transform.sql at parse time).
+DAG_FILE="${FLOW_DIR}/${FLOW_NAME}_${PATTERN}.py"
+cp "${SCRIPT_DIR}/dag_template.py" "${DAG_FILE}"
+echo "Generated ${DAG_FILE} from the ${PATTERN} template"
 
 echo "Deploying flow '${FLOW_NAME}' to '${ENVIRONMENT}' -> ${BUCKET}"
 

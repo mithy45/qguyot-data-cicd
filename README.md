@@ -40,11 +40,11 @@ and it calls into its type's folder.
 └── ingestion.yml                       # reusable pipeline for the "ingestion" type
 types/
 └── ingestion/
-    ├── dag_template.py                 # the generic DAG, provided by the platform
     ├── ci/
-    │   └── validate_flow.py            # validate flow.json + required files (pure stdlib)
+    │   └── validate_flow.py            # validate via the library's IngestionConfig
     └── cd/
-        └── deploy_to_composer.sh       # render dag.py, then sync the flow folder to Composer
+        ├── dag_template.py             # the generic DAG, provided by the platform
+        └── deploy_to_composer.sh       # generate the DAG file, then sync to Composer
 ```
 
 Adding a type = a new `types/<type>/` folder (its own `ci/` + `cd/`) and a matching
@@ -53,15 +53,17 @@ Adding a type = a new `types/<type>/` folder (its own `ci/` + `cd/`) and a match
 ## How the DAG .py is generated
 
 The leaf repo contains **no Python** — only `flow.json` and `transform.sql`. The DAG file
-is created by the **CD**: `deploy_to_composer.sh` copies `types/ingestion/dag_template.py`
-into the flow folder as `dag.py`, then ships the folder to `dags/<flow>/`. That template is
-generic and identical for every ingestion flow: at parse time it reads *its own folder's*
+is created by the **CD**: `deploy_to_composer.sh` copies the generic template
+(`types/ingestion/cd/dag_template.py`) into the flow folder as **`<flow name>_ingestion.py`**
+(the DAG name suffixed by the pattern), then ships the folder to `dags/<flow>/`. That
+template is identical for every ingestion flow: at parse time it reads *its own folder's*
 `flow.json` and `transform.sql` and builds `load_raw → transform` (load the globbed files
 into a date-sharded raw table, then run the flow's `INSERT INTO` the target). One template,
 every flow — and the developer never writes or sees it.
 
-- **CI** — install, validate the flow (config well-formed, `transform.sql` present, the
-  file format is supported), and run unit tests if the repo ships any.
+- **CI** — validate the flow by **building its config through the shared library**
+  (`IngestionConfig.validate` — the single source of truth, no rules duplicated here), and
+  run unit tests if the repo ships any.
 - **CD** — on `main`, deploy the flow folder to `gs://composer-<env>-bucket/dags/<flow>/`,
   promoting `dev → staging → prod`. (The shared builder library that turns the config into
   a DAG lives in `plugins/`, synced separately — see
