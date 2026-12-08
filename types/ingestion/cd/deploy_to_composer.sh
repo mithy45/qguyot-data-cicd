@@ -13,9 +13,16 @@ set -euo pipefail
 
 ENVIRONMENT="${1:?usage: deploy_to_composer.sh <env> [flow_dir]}"
 FLOW_DIR="${2:-.}"
+SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 
 FLOW_NAME="$(python3 -c "import json;print(json.load(open('${FLOW_DIR}/flow.json'))['name'])")"
 BUCKET="gs://composer-${ENVIRONMENT}-bucket/dags/${FLOW_NAME}/"
+
+# Provide the DAG: the developer writes no Python — we drop the platform's generic
+# ingestion DAG template into the flow folder as dag.py. It reads flow.json + transform.sql
+# at parse time, so the same template serves every ingestion flow.
+cp "${SCRIPT_DIR}/../dag_template.py" "${FLOW_DIR}/dag.py"
+echo "Rendered ${FLOW_DIR}/dag.py from the platform ingestion template"
 
 echo "Deploying flow '${FLOW_NAME}' to '${ENVIRONMENT}' -> ${BUCKET}"
 
