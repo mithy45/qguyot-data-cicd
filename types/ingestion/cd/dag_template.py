@@ -5,13 +5,14 @@ The developer never writes this file. The central CD drops it into each flow fol
 library (synced to Composer's `plugins/` — see qguyot-airflow-dag-builders): read the
 config, build the DAG. One template, every flow.
 """
-import json
 from pathlib import Path
 
 from dagbuilders import IngestionBuilder, IngestionConfig
 
 _flow_dir = Path(__file__).resolve().parent  # this flow's folder: flow.json (and its files)
-_raw = json.loads((_flow_dir / "flow.json").read_text())
+# from_json renders flow.json as a Jinja template first, so it can reference {{ env }}
+# (no real per-environment wiring yet — env always resolves to "dev").
+_config = IngestionConfig.from_json((_flow_dir / "flow.json").read_text(), base_dir=_flow_dir)
 
 # Airflow discovers this module-level `dag`.
-dag = IngestionBuilder(IngestionConfig.from_dict(_raw, base_dir=_flow_dir)).build()
+dag = IngestionBuilder(_config).build()
