@@ -35,6 +35,9 @@ jobs:
       config_json: ${{ needs.prepare.outputs.config }}
       transform_sql: ${{ needs.prepare.outputs.transform_sql }}
       check_sql: ${{ needs.prepare.outputs.check_sql }}
+      # Pin the validator code to the same ref as the workflow above (@main),
+      # so the checked-out IngestionConfig matches the version we're calling.
+      ref: main
 
   # 3) Repo-level tests, once the config is known good.
   ci:
